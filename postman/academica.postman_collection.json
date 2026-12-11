@@ -1,0 +1,701 @@
+{
+  "info": {
+    "name": "API académica",
+    "description": "Ejecuta las solicitudes en orden para preparar los datos y validar los escenarios.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "urlBase",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "carne",
+      "value": ""
+    },
+    {
+      "key": "otroCarne",
+      "value": ""
+    },
+    {
+      "key": "codigo",
+      "value": ""
+    },
+    {
+      "key": "estudianteId",
+      "value": ""
+    },
+    {
+      "key": "otroEstudianteId",
+      "value": ""
+    },
+    {
+      "key": "cursoId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Registrar estudiante",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/students",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"carne\": \"{{carne}}\",\n  \"nombre\": \"Ana Pérez\",\n  \"correo\": \"ana@example.com\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const clave = Date.now().toString() + Math.floor(Math.random() * 1000000);",
+              "pm.collectionVariables.set('carne', 'E' + clave);",
+              "pm.collectionVariables.set('otroCarne', 'B' + clave);",
+              "pm.collectionVariables.set('codigo', 'C' + clave);"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) { pm.collectionVariables.set(\"estudianteId\", String(pm.response.json().id)); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar carné duplicado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/students",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"carne\": \"{{carne}}\",\n  \"nombre\": \"Ana Pérez\",\n  \"correo\": \"ana@example.com\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Respuesta Problem Details\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    const problema = pm.response.json();",
+              "    pm.expect(problema).to.include.all.keys(\"type\", \"title\", \"status\", \"detail\", \"instance\");",
+              "    pm.expect(problema.status).to.equal(409);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar estudiante inválido",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/students",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"carne\": \"\",\n  \"nombre\": \"\",\n  \"correo\": \"sin-arroba\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Respuesta Problem Details\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    const problema = pm.response.json();",
+              "    pm.expect(problema).to.include.all.keys(\"type\", \"title\", \"status\", \"detail\", \"instance\");",
+              "    pm.expect(problema.status).to.equal(400);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Registrar segundo estudiante",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/students",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"carne\": \"{{otroCarne}}\",\n  \"nombre\": \"Luis López\",\n  \"correo\": \"ana@example.com\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) { pm.collectionVariables.set(\"otroEstudianteId\", String(pm.response.json().id)); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Registrar curso",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"codigo\": \"{{codigo}}\",\n  \"nombre\": \"Software Avanzado\",\n  \"capacidad\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 201\", () => pm.response.to.have.status(201));",
+              "if (pm.response.code === 201) { pm.collectionVariables.set(\"cursoId\", String(pm.response.json().id)); }"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar código duplicado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"codigo\": \"{{codigo}}\",\n  \"nombre\": \"Software Avanzado\",\n  \"capacidad\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Respuesta Problem Details\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    const problema = pm.response.json();",
+              "    pm.expect(problema).to.include.all.keys(\"type\", \"title\", \"status\", \"detail\", \"instance\");",
+              "    pm.expect(problema.status).to.equal(409);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar capacidad inválida",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"codigo\": \"{{codigo}}\",\n  \"nombre\": \"Software Avanzado\",\n  \"capacidad\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Respuesta Problem Details\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    const problema = pm.response.json();",
+              "    pm.expect(problema).to.include.all.keys(\"type\", \"title\", \"status\", \"detail\", \"instance\");",
+              "    pm.expect(problema.status).to.equal(400);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultar estudiante sin cursos",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          }
+        ],
+        "url": "{{urlBase}}/api/students/{{estudianteId}}/courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"La lista está vacía\", () => pm.expect(pm.response.json()).to.eql([]));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Asignar curso",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/students/{{estudianteId}}/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cursoId\": {{cursoId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar inscripción duplicada",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/students/{{estudianteId}}/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cursoId\": {{cursoId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Respuesta Problem Details\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    const problema = pm.response.json();",
+              "    pm.expect(problema).to.include.all.keys(\"type\", \"title\", \"status\", \"detail\", \"instance\");",
+              "    pm.expect(problema.status).to.equal(409);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar curso lleno",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/students/{{otroEstudianteId}}/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cursoId\": {{cursoId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 409\", () => pm.response.to.have.status(409));",
+              "pm.test(\"Respuesta Problem Details\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    const problema = pm.response.json();",
+              "    pm.expect(problema).to.include.all.keys(\"type\", \"title\", \"status\", \"detail\", \"instance\");",
+              "    pm.expect(problema.status).to.equal(409);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar estudiante inexistente al asignar",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/students/9223372036854775807/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"cursoId\": {{cursoId}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Respuesta Problem Details\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    const problema = pm.response.json();",
+              "    pm.expect(problema).to.include.all.keys(\"type\", \"title\", \"status\", \"detail\", \"instance\");",
+              "    pm.expect(problema.status).to.equal(404);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar curso inexistente al asignar",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/students/{{estudianteId}}/courses",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"cursoId\":9223372036854775807}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Respuesta Problem Details\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    const problema = pm.response.json();",
+              "    pm.expect(problema).to.include.all.keys(\"type\", \"title\", \"status\", \"detail\", \"instance\");",
+              "    pm.expect(problema.status).to.equal(404);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Consultar cursos asignados",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          }
+        ],
+        "url": "{{urlBase}}/api/students/{{estudianteId}}/courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"La lista contiene el curso asignado\", () => {",
+              "    pm.expect(pm.response.json().map(curso => String(curso.id))).to.include(pm.collectionVariables.get(\"cursoId\"));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar estudiante inexistente al consultar",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          }
+        ],
+        "url": "{{urlBase}}/api/students/9223372036854775807/courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 404\", () => pm.response.to.have.status(404));",
+              "pm.test(\"Respuesta Problem Details\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    const problema = pm.response.json();",
+              "    pm.expect(problema).to.include.all.keys(\"type\", \"title\", \"status\", \"detail\", \"instance\");",
+              "    pm.expect(problema.status).to.equal(404);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar identificador inválido",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          }
+        ],
+        "url": "{{urlBase}}/api/students/0/courses"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Respuesta Problem Details\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    const problema = pm.response.json();",
+              "    pm.expect(problema).to.include.all.keys(\"type\", \"title\", \"status\", \"detail\", \"instance\");",
+              "    pm.expect(problema.status).to.equal(400);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Rechazar JSON mal formado",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json, application/problem+json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json; charset=UTF-8"
+          }
+        ],
+        "url": "{{urlBase}}/api/students",
+        "body": {
+          "mode": "raw",
+          "raw": "{",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Estado HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Respuesta Problem Details\", () => {",
+              "    pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"application/problem+json\");",
+              "    const problema = pm.response.json();",
+              "    pm.expect(problema).to.include.all.keys(\"type\", \"title\", \"status\", \"detail\", \"instance\");",
+              "    pm.expect(problema.status).to.equal(400);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
