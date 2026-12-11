@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-// Adaptador HTTP de la feature estudiante.registrar. Es como un service
+// Adaptador HTTP de la feature estudiante.registrar. Es como un controller
 @RestController
 @RequiredArgsConstructor
 public class RegistrarEstudianteEndpoint {

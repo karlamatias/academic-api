@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
-//Adaptador HTTP de la feature inscripcion.consultar. Es un service
+//Adaptador HTTP de la feature inscripcion.consultar. controller
 @RestController
 @RequiredArgsConstructor
 public class ConsultarCursosEndpoint {

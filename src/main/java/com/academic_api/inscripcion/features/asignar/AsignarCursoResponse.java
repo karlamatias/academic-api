@@ -1,5 +1,5 @@
 package com.academic_api.inscripcion.features.asignar;
 
-//Representación de salida
+//Representaciion de salida
 public record AsignarCursoResponse(Long id, Long estudianteId, Long cursoId) {
 }
