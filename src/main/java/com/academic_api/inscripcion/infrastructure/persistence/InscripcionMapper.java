@@ -10,11 +10,13 @@ public final class InscripcionMapper {
 
     public static Inscripcion aDominio(InscripcionJpaEntity entidad) {
 
-        return new Inscripcion(entidad.getId(), entidad.getEstudianteId(), entidad.getCursoId());
+        return new Inscripcion(entidad.getId(), entidad.getEstudianteId(), entidad.getCursoId(),
+                entidad.getFechaAsignacion());
     }
 
     public static InscripcionJpaEntity aEntidad(Inscripcion dominio) {
 
-        return new InscripcionJpaEntity(dominio.id(), dominio.estudianteId(), dominio.cursoId());
+        return new InscripcionJpaEntity(dominio.id(), dominio.estudianteId(), dominio.cursoId(),
+                dominio.fechaAsignacion());
     }
 }

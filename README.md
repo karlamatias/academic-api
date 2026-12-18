@@ -6,8 +6,9 @@ API REST para registrar estudiantes y cursos, asignar cursos con control de cupo
 
 - JDK 25 con `JAVA_HOME` configurado o `java` disponible en el entorno.
 - Maven Wrapper incluido. La primera ejecución puede descargar Maven y sus dependencias.
-- Spring Boot 4.2.0, Spring Data JPA, Hibernate, H2, Flyway, Jakarta Bean Validation y Lombok.
-- JUnit, Mockito y MockMvc para las pruebas. Springdoc OpenAPI 3.2.1 y Swagger UI para el contrato.
+- Docker Desktop con Docker Compose v2.
+- Spring Boot 4.2.0, Spring Data JPA, Hibernate, PostgreSQL, Flyway, Jakarta Bean Validation y Lombok.
+- JUnit, Mockito, MockMvc y Testcontainers para las pruebas. Springdoc OpenAPI 3.2.1 y Swagger UI para el contrato.
 
 ## Compilación, ejecución y pruebas
 
@@ -18,7 +19,39 @@ Desde la raíz del proyecto en PowerShell:
 .\mvnw.cmd spring-boot:run
 ```
 
-`clean verify` compila, ejecuta las pruebas y empaqueta el JAR. Para ejecutar solo las pruebas, usa `.\mvnw.cmd test`. En Linux o macOS, usa `./mvnw` con los mismos objetivos. Las pruebas de integración aplican las tres migraciones sobre una base H2 en memoria.
+`clean verify` compila, ejecuta las pruebas y empaqueta el JAR. Para ejecutar solo las pruebas, usa `.\mvnw.cmd test`. En Linux o macOS, usa `./mvnw` con los mismos objetivos. Las pruebas de integración crean una base PostgreSQL aislada mediante Testcontainers y aplican las cinco migraciones de Flyway.
+
+## PostgreSQL local
+
+El Ejercicio 3 utiliza cinco migraciones Flyway: V1, V2, V3, V4 para `available_places` y V5 para `assigned_at`. Las pruebas de integración aplican las cinco migraciones sobre PostgreSQL mediante Testcontainers.
+
+La aplicación utiliza PostgreSQL como motor activo. Docker Compose proporciona únicamente la base de datos; la aplicación Java se ejecuta desde Maven o el IDE.
+
+1. Copia `.env.example` como `.env` y configura una contraseña local.
+2. Inicia PostgreSQL:
+
+```powershell
+docker compose up -d postgres
+docker compose ps
+```
+
+El servicio se publica únicamente en `127.0.0.1:15434` y usa el volumen nombrado `academic_postgres_data`. Detén el contenedor sin eliminar datos con:
+
+```powershell
+docker compose stop postgres
+```
+
+Docker Compose puede leer automáticamente `.env` para sustituir variables del archivo Compose. Spring Boot ejecutado directamente con Maven o desde el IDE no carga `.env` automáticamente. En PowerShell, carga las variables antes de iniciar la aplicación:
+
+```powershell
+Get-Content .env | Where-Object { $_ -and -not $_.StartsWith('#') } | ForEach-Object {
+    $nombre, $valor = $_ -split '=', 2
+    [Environment]::SetEnvironmentVariable($nombre, $valor, 'Process')
+}
+.\mvnw.cmd spring-boot:run
+```
+
+También pueden definirse las variables directamente en la sesión de PowerShell. `.env` es local y no debe versionarse; `.env.example` solo contiene valores de ejemplo.
 
 Con la aplicación en ejecución:
 
@@ -28,6 +61,8 @@ Con la aplicación en ejecución:
 | Contrato OpenAPI | [http://localhost:8080/openapi.yaml](http://localhost:8080/openapi.yaml)                   |
 
 ## Endpoints
+
+También está disponible `GET /api/courses/{code}/students?from=2026-12-01&to=2026-12-14`. Las fechas son `yyyy-MM-dd`, inclusivas para el usuario y se convierten desde la zona `America/Guatemala` a un rango de instantes con fin exclusivo. La respuesta incluye `id`, `carne`, `nombre`, `correo` y `fechaAsignacion` en ISO 8601.
 
 | Método y ruta                     | Resultado                       | Errores de la operación                                                                                 |
 | --------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------- |
@@ -100,16 +135,20 @@ Los errores usan `application/problem+json`. Los errores inesperados devuelven `
 
 ## Arquitectura y decisiones
 
+La asignación conserva la capacidad original en `capacity` y el cupo actual en `available_places`. Bajo el bloqueo pesimista de la fila del curso, la transacción verifica, decrementa el cupo, genera `assigned_at` e inserta la inscripción. Si falla cualquiera de las escrituras, Spring revierte la transacción completa. El bloqueo reduce el paralelismo para asignaciones del mismo curso, pero evita sobreasignaciones y simplifica la consistencia.
+
 Cada módulo de `com.academic_api` tiene un modelo de dominio Java puro y un paquete `infrastructure.persistence` con entidades JPA, repositorios Spring Data y mappers explícitos.
 
 - **VSA** agrupa los archivos por operación dentro de `features`. Los módulos son `estudiante`, `curso` e `inscripcion`. El manejo uniforme de errores está en `shared.errors`.
 - **REPR** define los límites HTTP. El Endpoint valida el Request, construye un Command o Query, delega al Handler y convierte el Result en Response. La consulta toma su entrada del parámetro de ruta.
 - **Command/Query y Handler** separan las escrituras de la lectura. Cada caso de uso tiene un Handler con `handle()`. Los Handlers usan directamente los repositorios JPA de infraestructura para mantener el flujo sencillo.
-- **Persistencia** mantiene las claves foráneas y las restricciones únicas de Flyway. La asignación toma un bloqueo pesimista de escritura sobre el curso y cuenta las inscripciones dentro de la misma transacción. Las solicitudes para un mismo curso se serializan incluso cuando aún quedan cupos.
-- **Conflictos de registro** se detectan con una consulta previa. Si dos escrituras pasan esa comprobación, una restricción única de H2 resuelve la carrera. El Handler comprueba SQLSTATE y la restricción específica antes de traducir el error a `409`.
+- **Persistencia** utiliza PostgreSQL y mantiene las claves foráneas, restricciones únicas y CHECK mediante Flyway. `capacity` conserva la capacidad original y `available_places` representa el cupo actual.
+- **Conflictos de registro** se detectan con una consulta previa. Si dos escrituras pasan esa comprobación, una restricción única de PostgreSQL resuelve la carrera. El Handler comprueba SQLSTATE y la restricción específica antes de traducir el error a `409`.
 - **OpenAPI** se mantiene en un solo contrato YAML que Swagger UI consume directamente. Al cambiar el contrato HTTP, actualiza ese archivo y las pruebas correspondientes.
 
 ### Migraciones de Flyway
+
+`V4__add_available_places_to_courses.sql` agrega e inicializa `available_places` como capacidad menos inscripciones existentes y aplica restricciones de rango. `V5__add_assigned_at_to_inscripciones.sql` agrega `assigned_at` como `TIMESTAMPTZ`, regulariza registros anteriores con la fecha de migración y crea el índice `(course_id, assigned_at)`. La fecha regularizada no representa necesariamente la fecha histórica real.
 
 | Archivo                        | Qué establece                                                                                    | Dónde se utiliza                                                                         |
 | ------------------------------ | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
@@ -117,4 +156,4 @@ Cada módulo de `com.academic_api` tiene un modelo de dominio Java puro y un paq
 | `V2__create_courses.sql`       | Tabla `courses`, código único y capacidad mayor que cero.                                        | La entidad mapea la capacidad y la asignación la compara con el conteo de inscripciones. |
 | `V3__create_inscripciones.sql` | Tabla `inscripciones`, claves foráneas, unicidad del par estudiante y curso, e índice por curso. | El repositorio comprueba el par, cuenta por curso y recupera los cursos del estudiante.  |
 
-Flyway ordena las migraciones por versión y registra su ejecución. Hibernate valida los mapeos contra el esquema existente. 
+Flyway ordena las migraciones por versión y registra su ejecución. Hibernate valida los mapeos contra el esquema existente. Las fechas regularizadas por V5 representan la fecha de ejecución de la migración, no necesariamente la fecha histórica real de asignación.

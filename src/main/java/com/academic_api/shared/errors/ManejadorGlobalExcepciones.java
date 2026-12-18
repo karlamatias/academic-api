@@ -77,6 +77,11 @@ public class ManejadorGlobalExcepciones {
         return crear(HttpStatus.CONFLICT, "Conflicto", error.getMessage(), solicitud);
     }
 
+    @ExceptionHandler(IllegalArgumentException.class)
+    ProblemDetail argumentoInvalido(IllegalArgumentException error, HttpServletRequest solicitud) {
+        return crear(HttpStatus.BAD_REQUEST, "Datos inválidos", error.getMessage(), solicitud);
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail inesperado(Exception error, HttpServletRequest solicitud) {
 

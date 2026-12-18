@@ -32,7 +32,8 @@ public class RegistrarCursoHandler {
             // base.
             var guardado = CursoMapper.aDominio(
                     repositorio.saveAndFlush(CursoMapper.aEntidad(dominio)));
-            return new RegistrarCursoResult(guardado.id(), guardado.codigo(), guardado.nombre(), guardado.capacidad());
+            return new RegistrarCursoResult(guardado.id(), guardado.codigo(), guardado.nombre(), guardado.capacidad(),
+                    guardado.lugaresDisponibles());
 
         } catch (DataIntegrityViolationException error) {
 

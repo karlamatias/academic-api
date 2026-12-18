@@ -32,4 +32,14 @@ public class CursoJpaEntity {
 
     @Column(name = "capacity", nullable = false)
     private int capacidad;
+
+    @Column(name = "available_places", nullable = false)
+    private int lugaresDisponibles;
+
+    public void descontarLugar() {
+        if (lugaresDisponibles <= 0) {
+            throw new IllegalStateException("El curso no tiene lugares disponibles.");
+        }
+        lugaresDisponibles--;
+    }
 }

@@ -32,7 +32,14 @@ build/
 ### VS Code ###
 .vscode/
 
-# H2 local database
+# Variables y configuraciones locales con secretos
+.env
+.env.*
+!.env.example
+application-local.yaml
+application-local.yml
+
+# Base de datos local heredada de H2; no se elimina ni se versiona
 /data/
 *.mv.db
 *.trace.db

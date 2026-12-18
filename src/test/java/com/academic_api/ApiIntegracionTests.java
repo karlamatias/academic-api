@@ -12,6 +12,11 @@ import com.academic_api.inscripcion.features.consultar.ConsultarCursosHandler;
 import com.academic_api.inscripcion.features.consultar.ConsultarCursosQuery;
 import com.academic_api.shared.errors.ManejadorGlobalExcepciones;
 import java.util.UUID;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.Instant;
+import java.sql.Timestamp;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -23,18 +28,41 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.json.JsonMapper;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 //Pruebas HTTP de las cuatro features.
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:academica_integracion;DB_CLOSE_DELAY=-1")
+@Testcontainers
+@SpringBootTest
 @AutoConfigureMockMvc
 class ApiIntegracionTests {
+
+    @Container
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:18-alpine")
+            .withDatabaseName("academic_test")
+            .withUsername("test_user")
+            .withPassword("test_password");
+
+    @DynamicPropertySource
+    static void configurarPostgres(DynamicPropertyRegistry propiedades) {
+        propiedades.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        propiedades.add("spring.datasource.username", POSTGRES::getUsername);
+        propiedades.add("spring.datasource.password", POSTGRES::getPassword);
+    }
 
     @Autowired
     private MockMvc mvc;
 
     @Autowired
     private JsonMapper json;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void registraUnEstudiante() throws Exception {
@@ -93,7 +121,8 @@ class ApiIntegracionTests {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.estudianteId").value(estudianteId))
-                .andExpect(jsonPath("$.cursoId").value(cursoId));
+                .andExpect(jsonPath("$.cursoId").value(cursoId))
+                .andExpect(jsonPath("$.fechaAsignacion").isString());
     }
 
     @Test
@@ -145,6 +174,13 @@ class ApiIntegracionTests {
             salida.countDown();
             assertThat(new int[] { primera.get(15, TimeUnit.SECONDS), segunda.get(15, TimeUnit.SECONDS) })
                     .containsExactlyInAnyOrder(201, 409);
+
+            assertThat(jdbc.queryForObject("select capacity from courses where id = ?", Integer.class, cursoId))
+                    .isEqualTo(2);
+            assertThat(jdbc.queryForObject("select available_places from courses where id = ?", Integer.class, cursoId))
+                    .isZero();
+            assertThat(jdbc.queryForObject("select count(*) from inscripciones where course_id = ?", Long.class, cursoId))
+                    .isEqualTo(2L);
         }
     }
 
@@ -232,6 +268,176 @@ class ApiIntegracionTests {
 
         problema(mvcConFallo.perform(get(ruta)), 500, ruta)
                 .andExpect(jsonPath("$.detail").value("Ocurrió un error inesperado al procesar la solicitud."));
+    }
+
+    @Test
+    void consultaEstudiantesPorCursoYFecha() throws Exception {
+        long estudianteId = registrarEstudiante();
+        String codigo = clave();
+        long cursoId = idDe(enviar("/api/courses", curso(codigo, 2)));
+        asignar(estudianteId, cursoId).andExpect(status().isCreated());
+
+        LocalDate hoy = LocalDate.now(ZoneId.of("America/Guatemala"));
+        mvc.perform(get("/api/courses/{code}/students", codigo)
+                        .param("from", hoy.toString()).param("to", hoy.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(estudianteId))
+                .andExpect(jsonPath("$[0].fechaAsignacion").isString());
+    }
+
+    @Test
+    void consultaPorCursoDevuelveListaVaciaFueraDelRango() throws Exception {
+        String codigo = clave();
+        idDe(enviar("/api/courses", curso(codigo, 2)));
+        mvc.perform(get("/api/courses/{code}/students", codigo)
+                        .param("from", "2000-01-01").param("to", "2000-01-02"))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+    }
+
+    @Test
+    void consultaPorCursoRechazaRangoInvertido() throws Exception {
+        String codigo = clave();
+        idDe(enviar("/api/courses", curso(codigo, 2)));
+        problema(mvc.perform(get("/api/courses/{code}/students", codigo)
+                        .param("from", "2026-12-14").param("to", "2026-12-01")), 400,
+                "/api/courses/" + codigo + "/students");
+    }
+
+    @Test
+    void consultaPorCursoRechazaCursoInexistente() throws Exception {
+        problema(mvc.perform(get("/api/courses/{code}/students", "NO-EXISTE")
+                        .param("from", "2026-12-01").param("to", "2026-12-14")), 404,
+                "/api/courses/NO-EXISTE/students");
+    }
+
+    @Test
+    void asignacionDescuentaUnLugarYConservaLaCapacidad() throws Exception {
+        long estudianteId = registrarEstudiante();
+        long cursoId = registrarCurso(2);
+        asignar(estudianteId, cursoId).andExpect(status().isCreated());
+
+        var estado = jdbc.queryForMap("select capacity, available_places from courses where id = ?", cursoId);
+        assertThat(((Number) estado.get("capacity")).intValue()).isEqualTo(2);
+        assertThat(((Number) estado.get("available_places")).intValue()).isEqualTo(1);
+    }
+
+    @Test
+    void asignacionDuplicadaNoDescuentaOtroLugar() throws Exception {
+        long estudianteId = registrarEstudiante();
+        long cursoId = registrarCurso(2);
+        asignar(estudianteId, cursoId).andExpect(status().isCreated());
+        problema(asignar(estudianteId, cursoId), 409, rutaCursos(estudianteId));
+
+        assertThat(jdbc.queryForObject("select available_places from courses where id = ?", Integer.class, cursoId))
+                .isEqualTo(1);
+    }
+
+    @Test
+    void cursoSinCupoNoModificaLaCantidadDeInscripciones() throws Exception {
+        long primerEstudiante = registrarEstudiante();
+        long segundoEstudiante = registrarEstudiante();
+        long cursoId = registrarCurso(1);
+        asignar(primerEstudiante, cursoId).andExpect(status().isCreated());
+        problema(asignar(segundoEstudiante, cursoId), 409, rutaCursos(segundoEstudiante));
+
+        assertThat(jdbc.queryForObject("select available_places from courses where id = ?", Integer.class, cursoId))
+                .isZero();
+        assertThat(jdbc.queryForObject("select count(*) from inscripciones where course_id = ?", Long.class, cursoId))
+                .isEqualTo(1L);
+    }
+
+    @Test
+    void solicitudesConcurrentesDelMismoEstudianteReviertenElDecrementoDuplicado() throws Exception {
+        long estudianteId = registrarEstudiante();
+        long cursoId = registrarCurso(2);
+        var preparadas = new CountDownLatch(2);
+        var salida = new CountDownLatch(1);
+
+        try (var ejecutor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var primera = ejecutor.submit(() -> intentarAsignacion(estudianteId, cursoId, preparadas, salida));
+            var segunda = ejecutor.submit(() -> intentarAsignacion(estudianteId, cursoId, preparadas, salida));
+            assertThat(preparadas.await(10, TimeUnit.SECONDS)).isTrue();
+            salida.countDown();
+            assertThat(new int[] { primera.get(15, TimeUnit.SECONDS), segunda.get(15, TimeUnit.SECONDS) })
+                    .containsExactlyInAnyOrder(201, 409);
+        }
+
+        assertThat(jdbc.queryForObject("select available_places from courses where id = ?", Integer.class, cursoId))
+                .isEqualTo(1);
+        assertThat(jdbc.queryForObject("select count(*) from inscripciones where course_id = ?", Long.class, cursoId))
+                .isEqualTo(1L);
+    }
+
+    @Test
+    void fallaDespuesDelDecrementoRevierteCupoYNoGuardaInscripcion() throws Exception {
+        long estudianteId = registrarEstudiante();
+        long cursoId = registrarCurso(2);
+        jdbc.execute("""
+                create or replace function test_falla_despues_decremento()
+                returns trigger language plpgsql as $$
+                begin
+                    raise exception 'fallo controlado de prueba';
+                end;
+                $$
+                """);
+        jdbc.execute("""
+                create trigger test_falla_despues_decremento
+                before insert on inscripciones
+                for each row execute function test_falla_despues_decremento()
+                """);
+
+        try {
+            problema(asignar(estudianteId, cursoId), 500, rutaCursos(estudianteId));
+        } finally {
+            jdbc.execute("drop trigger if exists test_falla_despues_decremento on inscripciones");
+            jdbc.execute("drop function if exists test_falla_despues_decremento()");
+        }
+
+        var estado = jdbc.queryForMap("select capacity, available_places from courses where id = ?", cursoId);
+        assertThat(((Number) estado.get("capacity")).intValue()).isEqualTo(2);
+        assertThat(((Number) estado.get("available_places")).intValue()).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from inscripciones where course_id = ?", Long.class, cursoId))
+                .isZero();
+    }
+
+    @Test
+    void consultaRespetaLosLimitesInclusivosYElFinExclusivoDelDiaSiguiente() throws Exception {
+        long primero = registrarEstudiante();
+        long segundo = registrarEstudiante();
+        long tercero = registrarEstudiante();
+        String codigo = clave();
+        long cursoId = idDe(enviar("/api/courses", curso(codigo, 3)));
+        ZoneId zona = ZoneId.of("America/Guatemala");
+        Instant inicio = ZonedDateTime.of(2026, 12, 1, 0, 0, 0, 0, zona).toInstant();
+        Instant siguiente = ZonedDateTime.of(2026, 12, 2, 0, 0, 0, 0, zona).toInstant();
+        Instant anterior = inicio.minusSeconds(1);
+        jdbc.update("insert into inscripciones(student_id, course_id, assigned_at) values (?, ?, ?)",
+                primero, cursoId, Timestamp.from(inicio));
+        jdbc.update("insert into inscripciones(student_id, course_id, assigned_at) values (?, ?, ?)",
+                segundo, cursoId, Timestamp.from(siguiente));
+        jdbc.update("insert into inscripciones(student_id, course_id, assigned_at) values (?, ?, ?)",
+                tercero, cursoId, Timestamp.from(anterior));
+        jdbc.update("update courses set available_places = 0 where id = ?", cursoId);
+
+        mvc.perform(get("/api/courses/{code}/students", codigo)
+                        .param("from", "2026-12-01").param("to", "2026-12-01"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(primero));
+    }
+
+    @Test
+    void consultaPorCursoRechazaParametrosDeFechaAusentesYFormatoInvalido() throws Exception {
+        String codigo = clave();
+        idDe(enviar("/api/courses", curso(codigo, 1)));
+        problema(mvc.perform(get("/api/courses/{code}/students", codigo).param("to", "2026-12-14")), 400,
+                "/api/courses/" + codigo + "/students");
+        problema(mvc.perform(get("/api/courses/{code}/students", codigo).param("from", "2026-12-01")), 400,
+                "/api/courses/" + codigo + "/students");
+        problema(mvc.perform(get("/api/courses/{code}/students", codigo)
+                        .param("from", "01-12-2026").param("to", "2026-12-14")), 400,
+                "/api/courses/" + codigo + "/students");
     }
 
     private int intentarAsignacion(long estudianteId, long cursoId, CountDownLatch preparadas,

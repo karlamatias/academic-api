@@ -128,6 +128,47 @@ paths:
           $ref: '#/components/responses/Error404'
         '500':
           $ref: '#/components/responses/Error500'
+  /api/courses/{code}/students:
+    get:
+      operationId: consultarEstudiantesPorCurso
+      summary: Consulta estudiantes asignados a un curso por rango de fechas.
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 30
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          example: '2026-12-01'
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+          example: '2026-12-14'
+      responses:
+        '200':
+          description: Estudiantes asignados dentro del rango inclusivo.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EstudianteAsignadoResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '404':
+          $ref: '#/components/responses/Error404'
+        '500':
+          $ref: '#/components/responses/Error500'
 # Reúne los esquemas JSON y los ejemplos de error para documentar la interfaz HTTP.
 components:
   responses:
@@ -257,7 +298,7 @@ components:
           example: 'juan@example.com'
     CursoResponse:
       type: object
-      required: [id, codigo, nombre, capacidad]
+      required: [id, codigo, nombre, capacidad, lugaresDisponibles]
       properties:
         id:
           type: integer
@@ -278,9 +319,13 @@ components:
           type: integer
           minimum: 1
           example: 30
+        lugaresDisponibles:
+          type: integer
+          minimum: 0
+          example: 29
     AsignarCursoResponse:
       type: object
-      required: [id, estudianteId, cursoId]
+      required: [id, estudianteId, cursoId, fechaAsignacion]
       properties:
         id:
           type: integer
@@ -297,6 +342,27 @@ components:
           format: int64
           minimum: 1
           example: 1
+        fechaAsignacion:
+          type: string
+          format: date-time
+          example: '2026-12-18T15:30:00Z'
+    EstudianteAsignadoResponse:
+      type: object
+      required: [id, carne, nombre, correo, fechaAsignacion]
+      properties:
+        id:
+          type: integer
+          format: int64
+        carne:
+          type: string
+        nombre:
+          type: string
+        correo:
+          type: string
+          format: email
+        fechaAsignacion:
+          type: string
+          format: date-time
     Problema:
       type: object
       description: Detalles de error conforme a RFC 9457.
