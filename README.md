@@ -148,6 +148,20 @@ Cada módulo de `com.academic_api` tiene un modelo de dominio Java puro y un paq
 
 ### Migraciones de Flyway
 
+## Ejercicio 4: autenticacion y autorizacion
+
+La API usa Spring Security como servidor de recursos OAuth2 con JWT firmado mediante HS256. La aplicaciÃ³n es stateless: no crea sesiones HTTP y todas las rutas son privadas salvo `POST /api/auth/login` y las rutas explÃ­citas de Swagger/OpenAPI.
+
+El inicio de sesiÃ³n recibe `usuario` y `contrasena` y devuelve `accessToken`, `tokenType` y `expiresIn`. Las contraseÃ±as se almacenan Ãºnicamente como hashes BCrypt. Los roles `ADMINISTRADOR` y `CONSULTA` agrupan permisos, pero `POST /api/courses` se autoriza mediante `hasAuthority("courses:write")`.
+
+Variables: `AUTH_JWT_SECRET`, `AUTH_JWT_ISSUER`, `AUTH_JWT_ACCESS_TOKEN_TTL`, `AUTH_DOCUMENTATION_PUBLIC`, `AUTH_BOOTSTRAP_ENABLED`, `AUTH_ADMIN_USERNAME`, `AUTH_ADMIN_PASSWORD`, `AUTH_READER_USERNAME` y `AUTH_READER_PASSWORD`. La clave JWT debe tener al menos 32 bytes y nunca debe versionarse.
+
+Para crear usuarios de demostraciÃ³n, configura las credenciales y activa temporalmente `AUTH_BOOTSTRAP_ENABLED=true`. El arranque crea cada usuario solo si no existe y genera el hash BCrypt; no sobrescribe usuarios existentes. V6 no contiene credenciales ni hashes reales.
+
+Las solicitudes reproducibles estÃ¡n en [http/ejercicio-4.http](http/ejercicio-4.http) y la evidencia sanitizada en [http/ejercicio-4-evidencia.md](http/ejercicio-4-evidencia.md). `401` representa autenticaciÃ³n ausente o invÃ¡lida; `403` representa autenticaciÃ³n vÃ¡lida sin `courses:write`. Ambos usan `application/problem+json`.
+
+Las rutas pÃºblicas definitivas son `POST /api/auth/login` y, Ãºnicamente cuando `AUTH_DOCUMENTATION_PUBLIC=true`, las rutas explÃ­citas de Swagger/OpenAPI (`/swagger-ui/**`, `/swagger-ui.html`, `/openapi.yaml` y `/v3/api-docs/**`). Por defecto la documentaciÃ³n tambiÃ©n requiere autenticaciÃ³n. Para una demostraciÃ³n acadÃ©mica se puede activar esa variable junto con el arranque de la aplicaciÃ³n.
+
 `V4__add_available_places_to_courses.sql` agrega e inicializa `available_places` como capacidad menos inscripciones existentes y aplica restricciones de rango. `V5__add_assigned_at_to_inscripciones.sql` agrega `assigned_at` como `TIMESTAMPTZ`, regulariza registros anteriores con la fecha de migración y crea el índice `(course_id, assigned_at)`. La fecha regularizada no representa necesariamente la fecha histórica real.
 
 | Archivo                        | Qué establece                                                                                    | Dónde se utiliza                                                                         |

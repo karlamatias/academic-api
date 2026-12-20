@@ -28,6 +28,14 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.web.context.WebApplicationContext;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.json.JsonMapper;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -53,6 +61,8 @@ class ApiIntegracionTests {
         propiedades.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         propiedades.add("spring.datasource.username", POSTGRES::getUsername);
         propiedades.add("spring.datasource.password", POSTGRES::getPassword);
+        propiedades.add("auth.jwt.secret", () -> "test-secret-with-at-least-32-bytes-long");
+        propiedades.add("auth.jwt.issuer", () -> "academic-api-test");
     }
 
     @Autowired
@@ -63,6 +73,30 @@ class ApiIntegracionTests {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private WebApplicationContext contexto;
+
+    @Autowired
+    private JwtEncoder jwtEncoder;
+
+    @BeforeEach
+    void autenticarSolicitudesFuncionales() {
+        mvc = MockMvcBuilders.webAppContextSetup(contexto)
+                .defaultRequest(get("/").header("Authorization", "Bearer " + tokenConPermiso()))
+                .build();
+    }
+
+    private String tokenConPermiso() {
+        var ahora = Instant.now();
+        var claims = JwtClaimsSet.builder().issuer("academic-api-test").subject("test-admin")
+                .issuedAt(ahora).expiresAt(ahora.plusSeconds(900))
+                .claim("roles", java.util.List.of("ADMINISTRADOR"))
+                .claim("permissions", java.util.List.of("courses:read", "courses:write"))
+                .build();
+        return jwtEncoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
+    }
 
     @Test
     void registraUnEstudiante() throws Exception {

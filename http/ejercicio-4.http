@@ -1,0 +1,44 @@
+@baseUrl = http://localhost:8080
+@curso = {"codigo":"SEC101","nombre":"Curso de seguridad","capacidad":2}
+
+### Login ADMINISTRADOR. Configura las variables de entorno antes de ejecutar.
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "usuario": "{{adminUsername}}",
+  "contrasena": "{{adminPassword}}"
+}
+
+> {% client.global.set("adminToken", response.body.accessToken); %}
+
+### Login CONSULTA
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "usuario": "{{readerUsername}}",
+  "contrasena": "{{readerPassword}}"
+}
+
+> {% client.global.set("readerToken", response.body.accessToken); %}
+
+### Acceso válido: requiere courses:write y devuelve 201
+POST {{baseUrl}}/api/courses
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{{curso}}
+
+### Sin autenticación: devuelve 401 Problem Details
+POST {{baseUrl}}/api/courses
+Content-Type: application/json
+
+{{curso}}
+
+### Autenticado sin courses:write: devuelve 403 Problem Details
+POST {{baseUrl}}/api/courses
+Authorization: Bearer {{readerToken}}
+Content-Type: application/json
+
+{{curso}}

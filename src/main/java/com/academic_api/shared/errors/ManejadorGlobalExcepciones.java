@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.security.authentication.BadCredentialsException;
 
 //Adaptador transversal de errores HTTP. 
 @Slf4j
@@ -75,6 +76,12 @@ public class ManejadorGlobalExcepciones {
     @ExceptionHandler(ReglaNegocioException.class)
     ProblemDetail conflicto(ReglaNegocioException error, HttpServletRequest solicitud) {
         return crear(HttpStatus.CONFLICT, "Conflicto", error.getMessage(), solicitud);
+    }
+
+    @ExceptionHandler(BadCredentialsException.class)
+    ProblemDetail credencialesInvalidas(BadCredentialsException error, HttpServletRequest solicitud) {
+        return crear(HttpStatus.UNAUTHORIZED, "No autenticado",
+                "Las credenciales no son válidas.", solicitud);
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

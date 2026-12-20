@@ -5,8 +5,32 @@ info:
   description: Gestiona estudiantes, cursos e inscripciones.
 servers:
   - url: /
+security:
+  - bearerAuth: []
 # Cada ruta agrupa los métodos implementados por sus Endpoints. Las referencias enlazan los contratos compartidos.
 paths:
+  /api/auth/login:
+    post:
+      security: []
+      operationId: iniciarSesion
+      summary: Emite un JWT mediante credenciales BCrypt.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Token emitido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/Error400'
+        '401':
+          $ref: '#/components/responses/Error401'
   # Registro de estudiantes con carné, nombre y correo. La respuesta incluye el ID generado.
   /api/students:
     post:
@@ -35,6 +59,8 @@ paths:
   # Registro de cursos. La capacidad se utiliza al comprobar los cupos en la asignación.
   /api/courses:
     post:
+      security:
+        - bearerAuth: []
       operationId: registrarCurso
       summary: Registra un curso con código único y capacidad positiva.
       description: Los datos se validan antes de guardar el registro.
@@ -171,6 +197,11 @@ paths:
           $ref: '#/components/responses/Error500'
 # Reúne los esquemas JSON y los ejemplos de error para documentar la interfaz HTTP.
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   responses:
     Error400:
       description: Datos inválidos.
@@ -223,7 +254,56 @@ components:
             status: 500
             detail: Ocurrió un error inesperado al procesar la solicitud.
             instance: /api/students/1/courses
+    Error401:
+      description: Autenticacion requerida o invalida.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: No autenticado
+            status: 401
+            detail: Se requiere autenticacion para acceder a este recurso.
+            instance: /api/courses
+    Error403:
+      description: Permiso insuficiente.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problema'
+          example:
+            type: about:blank
+            title: Acceso denegado
+            status: 403
+            detail: El usuario autenticado no posee el permiso requerido.
+            instance: /api/courses
   schemas:
+    LoginRequest:
+      type: object
+      required: [usuario, contrasena]
+      properties:
+        usuario:
+          type: string
+          minLength: 1
+          example: administrador
+        contrasena:
+          type: string
+          format: password
+          minLength: 1
+          example: '********'
+    LoginResponse:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken:
+          type: string
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+          example: 900
     EstudianteRequest:
       type: object
       required: [carne, nombre, correo]

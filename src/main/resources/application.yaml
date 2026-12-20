@@ -33,3 +33,18 @@ springdoc:
   swagger-ui:
     url: /openapi.yaml
     disable-swagger-default-url: true
+
+auth:
+  documentation:
+    public: ${AUTH_DOCUMENTATION_PUBLIC:false}
+
+  jwt:
+    secret: ${AUTH_JWT_SECRET}
+    issuer: ${AUTH_JWT_ISSUER:academic-api}
+    access-token-ttl: ${AUTH_JWT_ACCESS_TOKEN_TTL:900}
+  bootstrap:
+    enabled: ${AUTH_BOOTSTRAP_ENABLED:false}
+    admin-username: ${AUTH_ADMIN_USERNAME:}
+    admin-password: ${AUTH_ADMIN_PASSWORD:}
+    reader-username: ${AUTH_READER_USERNAME:}
+    reader-password: ${AUTH_READER_PASSWORD:}
