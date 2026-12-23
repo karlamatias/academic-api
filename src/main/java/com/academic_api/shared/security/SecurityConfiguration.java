@@ -108,6 +108,7 @@ public class SecurityConfiguration {
                 .sessionManagement(sesiones -> sesiones.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(reglas -> {
                     reglas.requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll();
+                    reglas.requestMatchers(HttpMethod.GET, "/actuator/health").permitAll();
                     if (documentacionPublica) {
                         reglas.requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/openapi.yaml", "/v3/api-docs/**").permitAll();
                     }

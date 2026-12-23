@@ -48,3 +48,15 @@ auth:
     admin-password: ${AUTH_ADMIN_PASSWORD:}
     reader-username: ${AUTH_READER_USERNAME:}
     reader-password: ${AUTH_READER_PASSWORD:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      probes:
+        enabled: false
+      show-details: never
+      show-components: never

@@ -1,6 +1,7 @@
 package com.academic_api;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -64,6 +65,38 @@ class SecurityIntegracionTests {
         usuarios.save(new UsuarioJpaEntity("admin", encoder.encode("admin-pass"), Rol.ADMINISTRADOR, true));
         usuarios.save(new UsuarioJpaEntity("consulta", encoder.encode("consulta-pass"), Rol.CONSULTA, true));
         usuarios.save(new UsuarioJpaEntity("deshabilitado", encoder.encode("disabled-pass"), Rol.ADMINISTRADOR, false));
+    }
+
+    @Test
+    void healthEsPublicoYNoExponeDetalles() throws Exception {
+        mvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"status\":\"UP\"}"))
+                .andExpect(jsonPath("$.components").doesNotExist())
+                .andExpect(jsonPath("$.details").doesNotExist());
+    }
+
+    @Test
+    void otrosEndpointsActuatorNoEstanExpuestos() throws Exception {
+        mvc.perform(get("/actuator/info")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/actuator/env")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/actuator/info").header("Authorization", "Bearer " + token("admin", "ADMINISTRADOR", List.of("courses:write"))))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/actuator/env").header("Authorization", "Bearer " + token("admin", "ADMINISTRADOR", List.of("courses:write"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void healthConservaCorrelacionYLasRespuestas401Y403Tambien() throws Exception {
+        mvc.perform(get("/actuator/health").header("X-Correlation-Id", "prueba-e5-001"))
+                .andExpect(header().string("X-Correlation-Id", "prueba-e5-001"));
+        mvc.perform(get("/api/students/1/courses"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().exists("X-Correlation-Id"));
+        mvc.perform(post("/api/courses").header("Authorization", "Bearer " + token("consulta", "CONSULTA", List.of("courses:read")))
+                        .contentType(MediaType.APPLICATION_JSON).content(curso()))
+                .andExpect(status().isForbidden())
+                .andExpect(header().exists("X-Correlation-Id"));
     }
 
     @Test

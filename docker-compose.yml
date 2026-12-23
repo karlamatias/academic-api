@@ -1,4 +1,27 @@
 services:
+  api:
+    image: ${ACADEMIC_API_IMAGE:-karlamatias/academic-api:v0.5.0}
+    container_name: academic-api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${API_PORT:-8090}:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-json}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET}
+      AUTH_JWT_ISSUER: ${AUTH_JWT_ISSUER:-academic-api}
+      AUTH_JWT_ACCESS_TOKEN_TTL: ${AUTH_JWT_ACCESS_TOKEN_TTL:-900}
+      AUTH_DOCUMENTATION_PUBLIC: ${AUTH_DOCUMENTATION_PUBLIC:-false}
+      AUTH_BOOTSTRAP_ENABLED: ${AUTH_BOOTSTRAP_ENABLED:-false}
+      AUTH_ADMIN_USERNAME: ${AUTH_ADMIN_USERNAME:-}
+      AUTH_ADMIN_PASSWORD: ${AUTH_ADMIN_PASSWORD:-}
+      AUTH_READER_USERNAME: ${AUTH_READER_USERNAME:-}
+      AUTH_READER_PASSWORD: ${AUTH_READER_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
   postgres:
     image: postgres:18
     container_name: academic-api-db

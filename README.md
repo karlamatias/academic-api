@@ -57,8 +57,8 @@ Con la aplicación en ejecución:
 
 | Recurso          | Dirección                                                                                  |
 | ---------------- | ------------------------------------------------------------------------------------------ |
-| Swagger UI       | [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html) |
-| Contrato OpenAPI | [http://localhost:8080/openapi.yaml](http://localhost:8080/openapi.yaml)                   |
+| Swagger UI       | [http://localhost:8090/swagger-ui/index.html](http://localhost:8090/swagger-ui/index.html) |
+| Contrato OpenAPI | [http://localhost:8090/openapi.yaml](http://localhost:8090/openapi.yaml)                   |
 
 ## Endpoints
 
@@ -171,3 +171,89 @@ Las rutas pÃºblicas definitivas son `POST /api/auth/login` y, Ãºnicamente cu
 | `V3__create_inscripciones.sql` | Tabla `inscripciones`, claves foráneas, unicidad del par estudiante y curso, e índice por curso. | El repositorio comprueba el par, cuenta por curso y recupera los cursos del estudiante.  |
 
 Flyway ordena las migraciones por versión y registra su ejecución. Hibernate valida los mapeos contra el esquema existente. Las fechas regularizadas por V5 representan la fecha de ejecución de la migración, no necesariamente la fecha histórica real de asignación.
+
+## Ejercicio 5: imagen, health check y logging JSON
+
+### Cierre definitivo y evidencias publicadas
+
+La imagen publicada es [`karlamatias/academic-api:v0.5.0`](https://hub.docker.com/r/karlamatias/academic-api). El digest del manifiesto publicado verificado el 23 de diciembre de 2026 es:
+
+```text
+sha256:f1b13fe58b95ecb6e495b9adae6e9924d20046e72e45896a8e67beb4a823831d
+```
+
+La imagen usa Dockerfile multi-stage, Java 25 y Maven Wrapper. La etapa runtime usa el usuario no root `aplicacion`, UID `10001` y GID `999`. El puerto interno es `8080` y Compose publica `8090` mediante `API_PORT`.
+
+Compose usa `image:` sin `build:`, conserva PostgreSQL 18, su volumen persistente y el health check. Para descargar y ejecutar la imagen publicada:
+
+```powershell
+Copy-Item .env.example .env
+docker compose pull api
+docker compose up -d postgres
+docker compose up -d api
+docker compose ps
+```
+
+El perfil `json` activa logging estructurado JSON. Cada petición genera o conserva `X-Correlation-Id`; no se registran contraseñas, tokens, cookies, cuerpos ni autorización. Las respuestas de seguridad declaran UTF-8. Actuator expone exclusivamente `health`, sin detalles ni componentes internos.
+
+Respuesta real de `GET /actuator/health`:
+
+```json
+{"status":"UP"}
+```
+
+Registro JSON real, reconstruido con `ConvertFrom-Json`:
+
+```json
+{
+  "@timestamp": "2026-12-23T15:09:35.809673938Z",
+  "@version": "1",
+  "message": "Petición HTTP finalizada método=GET ruta=/actuator/health estado=200 duraciónMs=16",
+  "logger_name": "com.academic_api.shared.observability.CorrelacionPeticionFilter",
+  "thread_name": "http-nio-8080-exec-3",
+  "level": "INFO",
+  "level_value": 20000,
+  "correlationId": "e5-verificacion-final"
+}
+```
+
+Pruebas reales:
+
+```text
+Tests run: 58
+Failures: 0
+Errors: 0
+Skipped: 0
+BUILD SUCCESS
+```
+
+La configuración final conserva el puerto interno `8080` y parametriza el puerto externo con `API_PORT`, predeterminado en `8090`. Actuator expone solamente `health`; los probes automáticos están deshabilitados, se ocultan detalles y componentes, y PostgreSQL permanece incluido en el health check.
+
+`clean verify` terminó realmente con 58 pruebas, 0 fallos y 0 errores, usando Testcontainers con PostgreSQL 18.7 y las seis migraciones. Se verificaron Actuator, JWT, 401/403 con correlación, IDs válidos e inválidos y limpieza de MDC.
+
+Las respuestas Problem Details establecen UTF-8 explícito. La salida con caracteres incorrectos observada anteriormente correspondía a la representación de PowerShell, no al contrato HTTP de la aplicación.
+
+Después de estos cambios se inició la reconstrucción de la imagen local, pero el builder quedó descargando dependencias en `dependency:go-offline`; por eso no se declara como evidencia una imagen posterior ni una publicación en Docker Hub.
+
+La entrega E5 utiliza `karlamatias/academic-api:v0.5.0`, Dockerfile multi-stage y el
+usuario no root `aplicacion`. Compose consume la imagen con `image:` y espera PostgreSQL.
+
+```powershell
+Copy-Item .env.example .env
+.\mvnw.cmd clean verify
+docker build -t karlamatias/academic-api:v0.5.0 .
+docker compose pull api
+docker compose up -d
+```
+
+El perfil `json` activa logging estructurado nativo de Spring Boot. `X-Correlation-Id`
+y MDC `correlationId` identifican cada petición; solo se registran método, ruta, estado
+y duración, sin tokens, contraseñas, cookies, cuerpos ni autorización.
+
+El único endpoint Actuator expuesto es `GET /actuator/health`, sin detalles internos:
+
+```json
+{"status":"UP"}
+```
+
+karlamatias/academic-api:v0.5.0`.

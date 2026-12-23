@@ -1,4 +1,4 @@
-@baseUrl = http://localhost:8080
+@baseUrl = http://localhost:8090
 @curso = {"codigo":"SEC101","nombre":"Curso de seguridad","capacidad":2}
 
 ### Login ADMINISTRADOR. Configura las variables de entorno antes de ejecutar.
