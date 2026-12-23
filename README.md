@@ -174,8 +174,6 @@ Flyway ordena las migraciones por versión y registra su ejecución. Hibernate v
 
 ## Ejercicio 5: imagen, health check y logging JSON
 
-### Cierre definitivo y evidencias publicadas
-
 La imagen publicada es [`karlamatias/academic-api:v0.5.0`](https://hub.docker.com/r/karlamatias/academic-api). El digest del manifiesto publicado verificado el 23 de diciembre de 2026 es:
 
 ```text
