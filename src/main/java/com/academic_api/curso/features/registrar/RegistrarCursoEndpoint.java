@@ -29,6 +29,6 @@ public class RegistrarCursoEndpoint {
                                                 solicitud.capacidad()));
 
                 return new RegistrarCursoResponse(resultado.id(), resultado.codigo(), resultado.nombre(),
-                                resultado.capacidad());
+                                resultado.capacidad(), resultado.lugaresDisponibles());
         }
 }

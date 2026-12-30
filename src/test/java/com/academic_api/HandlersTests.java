@@ -79,8 +79,7 @@ class HandlersTests {
         void asignarBloqueaElCursoAntesDeContarCuposYGuardar() {
                 when(estudiantes.existsById(1L)).thenReturn(true);
                 when(cursos.buscarParaAsignacion(3L)).thenReturn(
-                                Optional.of(CursoMapper.aEntidad(new Curso(3L, "C1", "Bases", 2))));
-                when(inscripciones.countByCursoId(3L)).thenReturn(1L);
+                                Optional.of(CursoMapper.aEntidad(new Curso(3L, "C1", "Bases", 2, 1))));
                 when(inscripciones.saveAndFlush(any())).thenReturn(
                                 InscripcionMapper.aEntidad(new Inscripcion(4L, 1L, 3L)));
 
@@ -92,7 +91,6 @@ class HandlersTests {
                 var orden = inOrder(cursos, inscripciones);
                 orden.verify(cursos).buscarParaAsignacion(3L);
                 orden.verify(inscripciones).existsByEstudianteIdAndCursoId(1L, 3L);
-                orden.verify(inscripciones).countByCursoId(3L);
                 orden.verify(inscripciones).saveAndFlush(any());
         }
 
@@ -100,8 +98,7 @@ class HandlersTests {
         void asignarRechazaUnCursoLlenoSinGuardar() {
                 when(estudiantes.existsById(1L)).thenReturn(true);
                 when(cursos.buscarParaAsignacion(3L)).thenReturn(
-                                Optional.of(CursoMapper.aEntidad(new Curso(3L, "C1", "Bases", 1))));
-                when(inscripciones.countByCursoId(3L)).thenReturn(1L);
+                                Optional.of(CursoMapper.aEntidad(new Curso(3L, "C1", "Bases", 1, 0))));
 
                 assertThatThrownBy(() -> new AsignarCursoHandler(inscripciones, estudiantes, cursos)
                                 .handle(new AsignarCursoCommand(1L, 3L)))
@@ -130,5 +127,11 @@ class HandlersTests {
                 // Cuando falta el estudiante, la ejecucion debe detenerse antes de consultar
                 // las inscripciones.
                 verifyNoInteractions(inscripciones);
+        }
+
+        @Test
+        void cursoRechazaLugaresFueraDeSuCapacidad() {
+                assertThatThrownBy(() -> new Curso(3L, "C1", "Bases", 2, 3))
+                                .isInstanceOf(IllegalArgumentException.class);
         }
 }

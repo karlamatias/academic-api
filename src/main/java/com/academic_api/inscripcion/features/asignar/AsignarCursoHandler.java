@@ -9,6 +9,7 @@ import com.academic_api.shared.errors.RecursoNoEncontradoException;
 import com.academic_api.shared.errors.ReglaNegocioException;
 import com.academic_api.shared.errors.RestriccionUnica;
 import lombok.RequiredArgsConstructor;
+import java.time.Instant;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,16 +38,20 @@ public class AsignarCursoHandler {
             throw new ReglaNegocioException(DUPLICADO);
         }
 
-        if (repositorio.countByCursoId(comando.cursoId()) >= curso.getCapacidad()) {
+        if (curso.getLugaresDisponibles() <= 0) {
             throw new ReglaNegocioException("El curso no tiene cupos disponibles.");
         }
 
-        var dominio = new Inscripcion(null, comando.estudianteId(), comando.cursoId());
+        // El curso está bloqueado pesimistamente durante toda la transacción. El
+        // decremento y la inscripción se confirman o revierten juntos.
+        curso.descontarLugar();
+        var dominio = new Inscripcion(null, comando.estudianteId(), comando.cursoId(), Instant.now());
         try {
 
             var guardado = InscripcionMapper.aDominio(
                     repositorio.saveAndFlush(InscripcionMapper.aEntidad(dominio)));
-            return new AsignarCursoResult(guardado.id(), guardado.estudianteId(), guardado.cursoId());
+            return new AsignarCursoResult(guardado.id(), guardado.estudianteId(), guardado.cursoId(),
+                    guardado.fechaAsignacion());
 
         } catch (DataIntegrityViolationException error) {
 

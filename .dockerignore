@@ -1,0 +1,13 @@
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+target
+data
+.idea
+.vscode
+*.log
+*.tmp
+http
+postman

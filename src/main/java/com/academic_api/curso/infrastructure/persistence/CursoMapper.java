@@ -9,10 +9,12 @@ public final class CursoMapper {
     }
 
     public static Curso aDominio(CursoJpaEntity entidad) {
-        return new Curso(entidad.getId(), entidad.getCodigo(), entidad.getNombre(), entidad.getCapacidad());
+        return new Curso(entidad.getId(), entidad.getCodigo(), entidad.getNombre(), entidad.getCapacidad(),
+                entidad.getLugaresDisponibles());
     }
 
     public static CursoJpaEntity aEntidad(Curso dominio) {
-        return new CursoJpaEntity(dominio.id(), dominio.codigo(), dominio.nombre(), dominio.capacidad());
+        return new CursoJpaEntity(dominio.id(), dominio.codigo(), dominio.nombre(), dominio.capacidad(),
+                dominio.lugaresDisponibles());
     }
 }

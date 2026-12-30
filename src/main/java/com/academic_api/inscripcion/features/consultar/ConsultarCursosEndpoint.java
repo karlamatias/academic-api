@@ -21,7 +21,8 @@ public class ConsultarCursosEndpoint {
                 // La Query concentra los datos de entrada. El flujo transforma cada Result enun elemento de la respuesta.
                 return handler.handle(new ConsultarCursosQuery(id)).stream()
                                 .map(curso -> new ConsultarCursosResponse(
-                                                curso.id(), curso.codigo(), curso.nombre(), curso.capacidad()))
+                                                curso.id(), curso.codigo(), curso.nombre(), curso.capacidad(),
+                                                curso.lugaresDisponibles()))
                                 .toList();
         }
 }

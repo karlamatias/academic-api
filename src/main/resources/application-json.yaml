@@ -1,0 +1,11 @@
+spring:
+  config:
+    activate:
+      on-profile: json
+  main:
+    banner-mode: off
+
+logging:
+  structured:
+    format:
+      console: logstash

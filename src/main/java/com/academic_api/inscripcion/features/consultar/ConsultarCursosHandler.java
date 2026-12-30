@@ -27,7 +27,7 @@ public class ConsultarCursosHandler {
         return inscripciones.buscarCursos(consulta.estudianteId()).stream()
                 .map(CursoMapper::aDominio)
                 .map(curso -> new ConsultarCursosResult(
-                        curso.id(), curso.codigo(), curso.nombre(), curso.capacidad()))
+                        curso.id(), curso.codigo(), curso.nombre(), curso.capacidad(), curso.lugaresDisponibles()))
                 .toList();
     }
 }

@@ -24,6 +24,7 @@ public class AsignarCursoEndpoint {
             @Valid @RequestBody AsignarCursoRequest solicitud) {
 
         var resultado = handler.handle(new AsignarCursoCommand(id, solicitud.cursoId()));
-        return new AsignarCursoResponse(resultado.id(), resultado.estudianteId(), resultado.cursoId());
+        return new AsignarCursoResponse(resultado.id(), resultado.estudianteId(), resultado.cursoId(),
+                resultado.fechaAsignacion());
     }
 }

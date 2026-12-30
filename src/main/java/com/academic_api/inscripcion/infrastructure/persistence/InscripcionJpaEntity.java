@@ -6,6 +6,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -29,4 +30,7 @@ public class InscripcionJpaEntity {
 
     @Column(name = "course_id", nullable = false)
     private Long cursoId;
+
+    @Column(name = "assigned_at", nullable = false)
+    private Instant fechaAsignacion;
 }
